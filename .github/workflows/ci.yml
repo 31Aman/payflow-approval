@@ -1,0 +1,74 @@
+name: PayFlow CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_payflow_pass
+          POSTGRES_DB: payflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-type: 'node'
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Monorepo Dependencies
+        run: npm clean-install
+
+      - name: Build Shared Types
+        run: npm run build:shared
+
+      - name: Typecheck Workspaces
+        run: |
+          npm run typecheck -w packages/shared-types --if-present
+          npm run typecheck -w apps/backend --if-present
+          npm run typecheck -w apps/frontend --if-present
+
+      - name: Verify Prisma Migration Generation
+        env:
+          DATABASE_URL: postgresql://postgres:postgres_payflow_pass@localhost:5432/payflow_test?schema=public
+        run: |
+          npx -w apps/backend prisma generate
+
+      - name: Run Database Migrations
+        env:
+          DATABASE_URL: postgresql://postgres:postgres_payflow_pass@localhost:5432/payflow_test?schema=public
+        run: |
+          npx -w apps/backend prisma migrate deploy
+
+      - name: Run Backend Integration & Unit Tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres_payflow_pass@localhost:5432/payflow_test?schema=public
+          COOKIE_SECRET: "ci-pipeline-cookie-signing-key-32-chars-long"
+        run: |
+          npm run test:backend
+
+      - name: Build Backend
+        run: npm run build:backend
+
+      - name: Build Frontend
+        run: npm run build:frontend
