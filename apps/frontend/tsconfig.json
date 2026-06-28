@@ -6,6 +6,10 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "shared-types": ["../../packages/shared-types/src/index.ts"]
+    },
 
     /* Bundler mode */
     "moduleResolution": "bundler",

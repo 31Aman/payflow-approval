@@ -10,7 +10,11 @@
     "skipLibCheck": true,
     "declaration": true,
     "sourceMap": true,
-    "incremental": true
+    "incremental": true,
+    "baseUrl": ".",
+    "paths": {
+      "shared-types": ["./packages/shared-types/src/index.ts"]
+    }
   },
   "exclude": ["node_modules", "dist", "build"]
 }
